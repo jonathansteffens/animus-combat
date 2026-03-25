@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Animus — Combat Test</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <h1>Animus</h1>
+  <div class="speed-controls">
+    <button class="dev-toggle" id="dev-toggle" onclick="toggleDev()">DEV</button>
+    <span class="speed-label" style="margin-left:8px;">SPEED</span>
+    <button class="speed-btn" data-speed="0.25" onclick="setSpeed(0.25)">×¼</button>
+    <button class="speed-btn" data-speed="0.5"  onclick="setSpeed(0.5)">×½</button>
+    <button class="speed-btn active" data-speed="1" onclick="setSpeed(1)">×1</button>
+    <button class="speed-btn" data-speed="2" onclick="setSpeed(2)">×2</button>
+    <button class="speed-btn" data-speed="4" onclick="setSpeed(4)">×4</button>
+    <button class="speed-btn pause-btn" id="pause-btn" onclick="togglePause()">⏸</button>
+  </div>
+</header>
+
+<div id="dev-panel">
+  <div class="dev-cols">
+    <div class="dev-col">
+      <div class="dev-col-title">Vanguard</div>
+      <div class="dev-fields">
+        <div class="dev-field"><label>Max HP</label><input type="number" id="d-p-maxHP" min="1"></div>
+        <div class="dev-field"><label>Max SP</label><input type="number" id="d-p-maxSP" min="0"></div>
+        <div class="dev-field"><label>Attack</label><input type="number" id="d-p-atk"   min="0"></div>
+        <div class="dev-field"><label>Defence</label><input type="number" id="d-p-def"  min="0"></div>
+        <div class="dev-field"><label>Speed</label><input type="number" id="d-p-spd"    min="1"></div>
+      </div>
+    </div>
+    <div class="dev-col">
+      <div class="dev-col-title">Big Rat</div>
+      <div class="dev-fields">
+        <div class="dev-field"><label>Max HP</label><input type="number" id="d-e-maxHP" min="1"></div>
+        <div class="dev-field"><label>Attack</label><input type="number" id="d-e-atk"   min="0"></div>
+        <div class="dev-field"><label>Defence</label><input type="number" id="d-e-def"  min="0"></div>
+        <div class="dev-field"><label>Speed</label><input type="number" id="d-e-spd"    min="1"></div>
+      </div>
+    </div>
+  </div>
+  <div class="dev-footer">
+    <span class="dev-note">changes apply on next fight</span>
+    <button class="dev-reset" onclick="resetDevStats()">RESET DEFAULTS</button>
+  </div>
+</div>
+
+<!-- DUNGEON MAP -->
+<div id="dungeon-map">
+  <div class="map-title">Dungeon Map</div>
+  <div class="map-player-info">
+    <span class="map-level" id="map-level">Level 1</span>
+    <span class="map-pp" id="map-pp">0 PP</span>
+    <span class="map-subclass" id="map-subclass"></span>
+    <div class="map-xp-wrap">
+      <div class="map-xp-track">
+        <div class="map-xp-fill" id="map-xp-fill" style="width:0%"></div>
+      </div>
+      <span class="map-xp-val" id="map-xp-val">0 / 25 XP</span>
+    </div>
+  </div>
+  <div class="map-grid">
+    <button class="map-node" id="room-1">
+      <span class="node-icon">⚔️</span>
+      <span class="node-label">Room 1</span>
+    </button>
+  </div>
+  <button class="map-node custom-battle-btn" id="custom-battle-btn">
+    <span class="node-icon">&#9881;</span>
+    <span class="node-label">Custom Battle</span>
+  </button>
+  <div class="perk-section">
+    <div class="perk-title">Augments</div>
+    <div class="perk-grid" id="perk-grid"></div>
+  </div>
+</div>
+
+<!-- CUSTOM BATTLE SETUP -->
+<div id="custom-battle" class="hidden">
+  <div class="setup-header">
+    <div class="map-title">Custom Battle</div>
+    <button class="setup-back" id="setup-back">&larr; Back</button>
+  </div>
+
+  <div class="setup-body">
+    <div class="setup-section">
+      <div class="setup-section-title">Levels</div>
+      <div class="setup-levels">
+        <div class="setup-level-field">
+          <label>Class</label>
+          <select id="cb-class">
+            <option value="vanguard">Vanguard</option>
+            <option value="arcanist">Arcanist</option>
+          </select>
+        </div>
+        <div class="setup-level-field">
+          <label>Player Level</label>
+          <input type="number" id="cb-player-level" value="1" min="1" max="99">
+        </div>
+        <div class="setup-level-field">
+          <label>Enemy Level</label>
+          <input type="number" id="cb-enemy-level" value="1" min="1" max="99">
+        </div>
+      </div>
+    </div>
+
+    <div class="setup-section">
+      <div class="setup-section-title clickable" id="toggle-player-stats">Player Stats ▸</div>
+      <div class="stat-overrides hidden" id="player-stat-overrides"></div>
+    </div>
+
+    <div class="setup-section">
+      <div class="setup-section-title">Enemy Placement</div>
+      <div class="setup-grid" id="setup-grid"></div>
+    </div>
+
+    <div class="setup-section">
+      <div class="setup-section-title clickable" id="toggle-enemy-stats">Enemy Stats ▸</div>
+      <div class="stat-overrides hidden" id="enemy-stat-overrides"></div>
+    </div>
+  </div>
+
+  <button class="ov-btn" id="setup-start">START BATTLE</button>
+</div>
+
+<div class="arena hidden" id="arena">
+
+  <!-- ROUND COUNTER -->
+  <div class="round-bar">
+    <span class="round-label">Round</span>
+    <span class="round-nums"><span id="round-num">1</span> / <span id="round-max">10</span></span>
+    <div class="round-pips" id="round-pips"></div>
+    <button class="exit-fight-btn" id="exit-fight-btn">✕ Exit</button>
+    <button class="retreat-toggle" id="retreat-toggle">&#9872; Retreat</button>
+  </div>
+
+  <!-- BATTLE SCENE -->
+  <div class="battle-scene">
+    <div class="battle-ground"></div>
+
+    <!-- PLAYER STAT PANEL (left side) -->
+    <div class="stat-panel-left" id="player-stat-panel">
+      <div class="sp-title" id="sp-p-title">Vanguard</div>
+      <div class="sp-rows">
+        <div class="sp-row"><span class="sp-lbl">HP</span><span class="sp-val" id="sp-p-hp">—</span></div>
+        <div class="sp-row"><span class="sp-lbl" id="sp-p-res-lbl">SP</span><span class="sp-val" id="sp-p-sp">—</span></div>
+        <div class="sp-row"><span class="sp-lbl">ATK</span><span class="sp-val" id="sp-p-atk">—</span></div>
+        <div class="sp-row"><span class="sp-lbl">MAG</span><span class="sp-val" id="sp-p-mag">—</span></div>
+        <div class="sp-row"><span class="sp-lbl">DEF</span><span class="sp-val" id="sp-p-def">—</span></div>
+        <div class="sp-row"><span class="sp-lbl">MDEF</span><span class="sp-val" id="sp-p-mdef">—</span></div>
+        <div class="sp-row"><span class="sp-lbl">SPD</span><span class="sp-val" id="sp-p-spd">—</span></div>
+      </div>
+    </div>
+
+    <!-- PLAYER: [ATB bar] [intent > sprite > hp bar] -->
+    <div class="combatant-wrap" id="player-panel">
+      <div class="atb-v">
+        <div class="atb-v-label">ATB</div>
+        <div class="atb-v-track">
+          <div class="atb-v-fill" id="player-atb-bar" style="height:0%"></div>
+        </div>
+      </div>
+      <div class="sprite-col">
+        <div class="sprite-wrap player" id="sprite-player">
+          <div class="sprite-intent player-intent">
+            <span class="si-icon"  id="player-intent-icon">⚔️</span>
+            <span class="si-label" id="player-intent-label">Auto</span>
+            <div class="si-stasis-bar" id="player-stasis-bar">
+              <div class="si-stasis-fill" id="player-stasis-fill"></div>
+            </div>
+          </div>
+          <svg viewBox="0 0 52 74" width="130" height="185" xmlns="http://www.w3.org/2000/svg">
+            <rect x="38" y="3"  width="5" height="32" fill="#b8b8c8" rx="1"/>
+            <rect x="34" y="17" width="13" height="4"  fill="#c8a84b" rx="1"/>
+            <rect x="40" y="1"  width="3"  height="5"  fill="#c8a84b" rx="1"/>
+            <rect x="15" y="2"  width="20" height="8"  fill="#58586a" rx="2"/>
+            <rect x="13" y="7"  width="24" height="5"  fill="#484858" rx="1"/>
+            <rect x="18" y="11" width="14" height="3"  fill="#383848"/>
+            <rect x="17" y="8"  width="4"  height="2"  fill="#1a1a28"/>
+            <rect x="27" y="8"  width="4"  height="2"  fill="#1a1a28"/>
+            <rect x="16" y="10" width="18" height="16" fill="#c8a070" rx="2"/>
+            <rect x="15" y="22" width="20" height="5"  fill="#484858" rx="1"/>
+            <rect x="13" y="27" width="25" height="22" fill="#585868" rx="2"/>
+            <rect x="17" y="30" width="17" height="12" fill="#484858" rx="1"/>
+            <rect x="21" y="32" width="9"  height="8"  fill="#c8a84b" rx="1"/>
+            <rect x="13" y="48" width="25" height="5"  fill="#5a3a18" rx="1"/>
+            <rect x="22" y="47" width="7"  height="7"  fill="#c8a84b" rx="2"/>
+            <rect x="4"  y="27" width="9"  height="20" fill="#585868" rx="2"/>
+            <rect x="0"  y="24" width="12" height="22" fill="#7a4e18" rx="3"/>
+            <rect x="3"  y="27" width="6"  height="16" fill="#c8a84b" rx="1"/>
+            <rect x="5"  y="34" width="2"  height="3"  fill="#7a4e18"/>
+            <rect x="40" y="27" width="9"  height="20" fill="#585868" rx="2"/>
+            <rect x="13" y="53" width="11" height="17" fill="#3c3c4c" rx="2"/>
+            <rect x="27" y="53" width="11" height="17" fill="#3c3c4c" rx="2"/>
+            <rect x="11" y="65" width="14" height="7"  fill="#3a2010" rx="2"/>
+            <rect x="26" y="65" width="14" height="7"  fill="#3a2010" rx="2"/>
+            <rect x="20" y="68" width="5"  height="4"  fill="#2a1808" rx="1"/>
+            <rect x="35" y="68" width="5"  height="4"  fill="#2a1808" rx="1"/>
+          </svg>
+        </div>
+        <div class="hp-under">
+          <div class="hp-under-track">
+            <div class="hp-under-fill hp-player" id="player-hp-bar" style="width:100%"></div>
+          </div>
+          <div class="hp-under-val" id="player-hp-val">100 / 100</div>
+          <div class="status-row" id="player-statuses"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ENEMY GRID (3×3) — populated by JS -->
+    <div class="enemy-grid-wrap">
+      <div class="enemy-grid" id="enemy-grid"></div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="combat-log" id="combat-log">
+    <div class="log-entry sys">— Combat log —</div>
+  </div>
+
+  <!-- ENEMY STAT PANEL (right side) -->
+  <div class="stat-panel-right" id="enemy-stat-panel">
+    <div class="sp-title" id="sp-e-name">No Target</div>
+    <div class="sp-rows">
+      <div class="sp-row"><span class="sp-lbl">HP</span><span class="sp-val" id="sp-e-hp">—</span></div>
+      <div class="sp-row"><span class="sp-lbl">ATK</span><span class="sp-val" id="sp-e-atk">—</span></div>
+      <div class="sp-row"><span class="sp-lbl">MAG</span><span class="sp-val" id="sp-e-mag">—</span></div>
+      <div class="sp-row"><span class="sp-lbl">DEF</span><span class="sp-val" id="sp-e-def">—</span></div>
+      <div class="sp-row"><span class="sp-lbl">MDEF</span><span class="sp-val" id="sp-e-mdef">—</span></div>
+      <div class="sp-row"><span class="sp-lbl">SPD</span><span class="sp-val" id="sp-e-spd">—</span></div>
+    </div>
+    <div class="sp-statuses" id="sp-e-statuses"></div>
+  </div>
+
+  <!-- PLAYER PANEL (SP + skills) -->
+  <div class="panel player-panel" id="player-sp-panel">
+    <div class="bar-row">
+      <div class="bar-lbl" id="resource-label">SP</div>
+      <div class="bar-track"><div class="bar-fill sp" id="player-sp-bar" style="width:100%"></div></div>
+      <div class="bar-val" id="player-sp-val">30 / 30</div>
+    </div>
+    <div class="skills-header">
+      <div class="skills-title">Skills</div>
+      <div class="queued-display" id="queued-display">
+        ▶ <span id="queued-name">—</span>
+      </div>
+    </div>
+    <div class="skills-grid" id="skills-grid"></div>
+  </div>
+
+</div>
+
+<!-- OVERLAY (used for victory / defeat / retreat results) -->
+<div id="overlay" class="hidden">
+  <div class="ov-title" id="ov-title"></div>
+  <div class="ov-sub" id="ov-sub"></div>
+  <button class="ov-btn" id="ov-btn"></button>
+</div>
+
+<!-- SUBCLASS SELECTION OVERLAY -->
+<div id="subclass-overlay" class="hidden">
+  <div class="sc-overlay-title">Choose Your Subclass</div>
+  <div class="sc-overlay-sub">You have reached level 20!</div>
+  <div class="subclass-grid" id="subclass-grid"></div>
+</div>
+
+<!-- RAT SPRITE TEMPLATE — inert; cloned by JS into grid cells -->
+<template id="tpl-rat">
+  <svg viewBox="0 0 80 62" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 72 38 C 78 44 74 54 64 50 C 57 47 60 40 54 42" stroke="#6a4a30" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="42" cy="40" rx="26" ry="17" fill="#7a6a5a"/>
+    <ellipse cx="42" cy="44" rx="18" ry="11" fill="#a89078"/>
+    <ellipse cx="60" cy="38" rx="12" ry="10" fill="#7a6a5a"/>
+    <ellipse cx="18" cy="30" rx="17" ry="15" fill="#7a6a5a"/>
+    <ellipse cx="5"  cy="34" rx="9" ry="6" fill="#8a7060"/>
+    <ellipse cx="2"  cy="31" rx="4" ry="3" fill="#d85060"/>
+    <ellipse cx="1"  cy="32" rx="1.5" ry="1" fill="#a03040"/>
+    <circle cx="12" cy="23" r="4.5" fill="#1a0000"/>
+    <circle cx="11" cy="22" r="2"   fill="#cc2020"/>
+    <circle cx="12" cy="21" r="1"   fill="#ff6060" opacity="0.6"/>
+    <ellipse cx="22" cy="15" rx="9" ry="10" fill="#9a5568"/>
+    <ellipse cx="22" cy="15" rx="6" ry="7"  fill="#d08898"/>
+    <ellipse cx="35" cy="13" rx="8" ry="9"  fill="#9a5568"/>
+    <ellipse cx="35" cy="13" rx="5" ry="6"  fill="#d08898"/>
+    <line x1="4" y1="31" x2="-8" y2="26" stroke="#c8b8a0" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="4" y1="34" x2="-8" y2="34" stroke="#c8b8a0" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="4" y1="37" x2="-8" y2="41" stroke="#c8b8a0" stroke-width="1.5" stroke-linecap="round"/>
+    <ellipse cx="28" cy="55" rx="9" ry="6" fill="#6a5a48"/>
+    <ellipse cx="44" cy="56" rx="9" ry="6" fill="#6a5a48"/>
+    <line x1="22" y1="58" x2="20" y2="62" stroke="#302820" stroke-width="2" stroke-linecap="round"/>
+    <line x1="26" y1="59" x2="24" y2="63" stroke="#302820" stroke-width="2" stroke-linecap="round"/>
+    <line x1="30" y1="59" x2="29" y2="63" stroke="#302820" stroke-width="2" stroke-linecap="round"/>
+    <line x1="38" y1="59" x2="36" y2="63" stroke="#302820" stroke-width="2" stroke-linecap="round"/>
+    <line x1="42" y1="60" x2="41" y2="64" stroke="#302820" stroke-width="2" stroke-linecap="round"/>
+    <line x1="46" y1="60" x2="46" y2="64" stroke="#302820" stroke-width="2" stroke-linecap="round"/>
+    <path d="M 30 28 Q 32 24 34 28" stroke="#6a5a4a" stroke-width="1" fill="none"/>
+    <path d="M 38 26 Q 40 22 42 26" stroke="#6a5a4a" stroke-width="1" fill="none"/>
+  </svg>
+</template>
+
+<!-- SHIELD RAT — armored rat with blue tint -->
+<template id="tpl-shieldRat">
+  <svg viewBox="0 0 80 62" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 72 38 C 78 44 74 54 64 50 C 57 47 60 40 54 42" stroke="#4a5a7a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="42" cy="40" rx="26" ry="17" fill="#5a6a8a"/>
+    <ellipse cx="42" cy="44" rx="18" ry="11" fill="#7888a8"/>
+    <ellipse cx="60" cy="38" rx="12" ry="10" fill="#5a6a8a"/>
+    <ellipse cx="18" cy="30" rx="17" ry="15" fill="#5a6a8a"/>
+    <ellipse cx="5" cy="34" rx="9" ry="6" fill="#6a7a9a"/>
+    <circle cx="12" cy="23" r="4.5" fill="#1a1a30"/>
+    <circle cx="11" cy="22" r="2" fill="#3060cc"/>
+    <ellipse cx="22" cy="15" rx="9" ry="10" fill="#6a7088"/>
+    <ellipse cx="35" cy="13" rx="8" ry="9" fill="#6a7088"/>
+    <!-- Shield -->
+    <rect x="58" y="25" width="16" height="22" rx="3" fill="#8090b0" stroke="#a0b0d0" stroke-width="1.5"/>
+    <rect x="63" y="29" width="6" height="14" rx="1" fill="#a0b0d0"/>
+    <ellipse cx="28" cy="55" rx="9" ry="6" fill="#4a5a78"/>
+    <ellipse cx="44" cy="56" rx="9" ry="6" fill="#4a5a78"/>
+  </svg>
+</template>
+
+<!-- RAT MAGE — purple-robed rat -->
+<template id="tpl-ratMage">
+  <svg viewBox="0 0 80 62" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 72 38 C 78 44 74 54 64 50 C 57 47 60 40 54 42" stroke="#7a5a90" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="42" cy="40" rx="26" ry="17" fill="#6a5080"/>
+    <ellipse cx="42" cy="44" rx="18" ry="11" fill="#8a6898"/>
+    <ellipse cx="60" cy="38" rx="12" ry="10" fill="#6a5080"/>
+    <ellipse cx="18" cy="30" rx="17" ry="15" fill="#6a5080"/>
+    <ellipse cx="5" cy="34" rx="9" ry="6" fill="#7a6090"/>
+    <circle cx="12" cy="23" r="4.5" fill="#200030"/>
+    <circle cx="11" cy="22" r="2" fill="#cc40ff"/>
+    <circle cx="12" cy="21" r="1" fill="#ee80ff" opacity="0.6"/>
+    <ellipse cx="22" cy="15" rx="9" ry="10" fill="#7a5088"/>
+    <ellipse cx="35" cy="13" rx="8" ry="9" fill="#7a5088"/>
+    <!-- Staff -->
+    <line x1="65" y1="15" x2="65" y2="55" stroke="#c8a050" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="65" cy="13" r="5" fill="#cc40ff" opacity="0.7"/>
+    <circle cx="65" cy="13" r="2.5" fill="#ff80ff" opacity="0.5"/>
+    <ellipse cx="28" cy="55" rx="9" ry="6" fill="#5a4068"/>
+    <ellipse cx="44" cy="56" rx="9" ry="6" fill="#5a4068"/>
+  </svg>
+</template>
+
+<!-- ANGRY RAT — red-tinted rat -->
+<template id="tpl-angryRat">
+  <svg viewBox="0 0 80 62" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 72 38 C 78 44 74 54 64 50 C 57 47 60 40 54 42" stroke="#8a4030" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="42" cy="40" rx="26" ry="17" fill="#8a5040"/>
+    <ellipse cx="42" cy="44" rx="18" ry="11" fill="#a87060"/>
+    <ellipse cx="60" cy="38" rx="12" ry="10" fill="#8a5040"/>
+    <ellipse cx="18" cy="30" rx="17" ry="15" fill="#8a5040"/>
+    <ellipse cx="5" cy="34" rx="9" ry="6" fill="#9a6050"/>
+    <ellipse cx="2" cy="31" rx="4" ry="3" fill="#e83040"/>
+    <circle cx="12" cy="23" r="4.5" fill="#2a0000"/>
+    <circle cx="11" cy="22" r="2" fill="#ff2020"/>
+    <circle cx="12" cy="21" r="1" fill="#ff6060" opacity="0.8"/>
+    <ellipse cx="22" cy="15" rx="9" ry="10" fill="#aa4558"/>
+    <ellipse cx="35" cy="13" rx="8" ry="9" fill="#aa4558"/>
+    <!-- Scars -->
+    <line x1="25" y1="35" x2="35" y2="38" stroke="#601010" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="30" y1="32" x2="38" y2="36" stroke="#601010" stroke-width="1.5" stroke-linecap="round"/>
+    <ellipse cx="28" cy="55" rx="9" ry="6" fill="#7a4838"/>
+    <ellipse cx="44" cy="56" rx="9" ry="6" fill="#7a4838"/>
+  </svg>
+</template>
+
+<!-- CAGED RAT — rat trapped in a cage -->
+<template id="tpl-cagedRat">
+  <svg viewBox="0 0 80 62" xmlns="http://www.w3.org/2000/svg">
+    <!-- Rat body (smaller, inside cage) -->
+    <ellipse cx="40" cy="40" rx="16" ry="11" fill="#a89080"/>
+    <ellipse cx="40" cy="44" rx="11" ry="7" fill="#c0a898"/>
+    <ellipse cx="26" cy="36" rx="10" ry="9" fill="#a89080"/>
+    <ellipse cx="18" cy="38" rx="5" ry="4" fill="#c0a898"/>
+    <circle cx="22" cy="32" r="3" fill="#2a1010"/>
+    <circle cx="22" cy="31" r="1.2" fill="#fff" opacity="0.6"/>
+    <ellipse cx="30" cy="24" rx="5" ry="6" fill="#c0a0a0"/>
+    <ellipse cx="42" cy="23" rx="5" ry="6" fill="#c0a0a0"/>
+    <!-- Cage bars -->
+    <rect x="5" y="5" width="2" height="52" rx="1" fill="#666" stroke="#444" stroke-width="0.5"/>
+    <rect x="18" y="5" width="2" height="52" rx="1" fill="#666" stroke="#444" stroke-width="0.5"/>
+    <rect x="31" y="5" width="2" height="52" rx="1" fill="#666" stroke="#444" stroke-width="0.5"/>
+    <rect x="44" y="5" width="2" height="52" rx="1" fill="#666" stroke="#444" stroke-width="0.5"/>
+    <rect x="57" y="5" width="2" height="52" rx="1" fill="#666" stroke="#444" stroke-width="0.5"/>
+    <rect x="70" y="5" width="2" height="52" rx="1" fill="#666" stroke="#444" stroke-width="0.5"/>
+    <!-- Cage top/bottom bars -->
+    <rect x="3" y="5" width="72" height="2" rx="1" fill="#777" stroke="#444" stroke-width="0.5"/>
+    <rect x="3" y="55" width="72" height="2" rx="1" fill="#777" stroke="#444" stroke-width="0.5"/>
+  </svg>
+</template>
+
+<!-- PALISADE BARRIER — wooden wall -->
+<template id="tpl-palisade">
+  <svg viewBox="0 0 80 62" xmlns="http://www.w3.org/2000/svg">
+    <!-- Wooden stakes -->
+    <rect x="5"  y="5" width="10" height="52" rx="2" fill="#8a6a3a" stroke="#6a4a20" stroke-width="1"/>
+    <rect x="18" y="2" width="10" height="55" rx="2" fill="#9a7a4a" stroke="#6a4a20" stroke-width="1"/>
+    <rect x="31" y="5" width="10" height="52" rx="2" fill="#8a6a3a" stroke="#6a4a20" stroke-width="1"/>
+    <rect x="44" y="2" width="10" height="55" rx="2" fill="#9a7a4a" stroke="#6a4a20" stroke-width="1"/>
+    <rect x="57" y="5" width="10" height="52" rx="2" fill="#8a6a3a" stroke="#6a4a20" stroke-width="1"/>
+    <rect x="70" y="8" width="8"  height="49" rx="2" fill="#7a5a30" stroke="#6a4a20" stroke-width="1"/>
+    <!-- Points -->
+    <polygon points="5,5 10,0 15,5" fill="#8a6a3a"/>
+    <polygon points="18,2 23,-2 28,2" fill="#9a7a4a"/>
+    <polygon points="31,5 36,0 41,5" fill="#8a6a3a"/>
+    <polygon points="44,2 49,-2 54,2" fill="#9a7a4a"/>
+    <polygon points="57,5 62,0 67,5" fill="#8a6a3a"/>
+    <!-- Crossbar -->
+    <rect x="3" y="25" width="72" height="5" rx="1" fill="#6a4a20"/>
+    <rect x="3" y="42" width="72" height="5" rx="1" fill="#6a4a20"/>
+  </svg>
+</template>
+
+<!-- RATIFICER — larger rat with goggles and wrench -->
+<template id="tpl-ratificer">
+  <svg viewBox="0 0 90 70" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 80 42 C 86 48 82 58 72 54 C 65 51 68 44 62 46" stroke="#5a4a3a" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <ellipse cx="46" cy="44" rx="30" ry="20" fill="#6a5a4a"/>
+    <ellipse cx="46" cy="48" rx="22" ry="14" fill="#8a7868"/>
+    <ellipse cx="66" cy="42" rx="14" ry="12" fill="#6a5a4a"/>
+    <ellipse cx="20" cy="34" rx="20" ry="18" fill="#6a5a4a"/>
+    <ellipse cx="5" cy="38" rx="10" ry="7" fill="#7a6858"/>
+    <circle cx="14" cy="26" r="5" fill="#1a1000"/>
+    <circle cx="13" cy="25" r="2.5" fill="#cc8020"/>
+    <!-- Goggles -->
+    <circle cx="14" cy="26" r="7" fill="none" stroke="#c0a040" stroke-width="2"/>
+    <rect x="19" y="24" width="6" height="3" rx="1" fill="#c0a040"/>
+    <ellipse cx="24" cy="18" rx="10" ry="12" fill="#7a5558"/>
+    <ellipse cx="38" cy="16" rx="9" ry="10" fill="#7a5558"/>
+    <!-- Wrench -->
+    <rect x="70" y="20" width="3" height="25" rx="1" fill="#a0a0b0"/>
+    <path d="M 67 18 L 75 18 L 74 22 L 68 22 Z" fill="#a0a0b0"/>
+    <ellipse cx="30" cy="60" rx="10" ry="7" fill="#5a4a38"/>
+    <ellipse cx="50" cy="61" rx="10" ry="7" fill="#5a4a38"/>
+  </svg>
+</template>
+
+<!-- RAT CANNON — mechanical siege device -->
+<template id="tpl-ratCannon">
+  <svg viewBox="0 0 80 62" xmlns="http://www.w3.org/2000/svg">
+    <!-- Wheels -->
+    <circle cx="22" cy="52" r="9" fill="#5a4a30" stroke="#3a2a10" stroke-width="2"/>
+    <circle cx="22" cy="52" r="3" fill="#3a2a10"/>
+    <circle cx="58" cy="52" r="9" fill="#5a4a30" stroke="#3a2a10" stroke-width="2"/>
+    <circle cx="58" cy="52" r="3" fill="#3a2a10"/>
+    <!-- Carriage -->
+    <rect x="12" y="38" width="56" height="10" rx="2" fill="#6a5a40" stroke="#4a3a20" stroke-width="1"/>
+    <!-- Barrel -->
+    <rect x="5" y="22" width="50" height="14" rx="4" fill="#707080" stroke="#505060" stroke-width="1.5"/>
+    <rect x="0" y="24" width="8" height="10" rx="2" fill="#606070"/>
+    <circle cx="4" cy="29" r="4" fill="#404050"/>
+    <!-- Fuse -->
+    <path d="M 52 22 Q 58 15 62 18" stroke="#c8a050" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <circle cx="63" cy="17" r="3" fill="#ff6020" opacity="0.7"/>
+    <!-- Reinforcement bands -->
+    <rect x="15" y="21" width="3" height="16" rx="1" fill="#505060"/>
+    <rect x="30" y="21" width="3" height="16" rx="1" fill="#505060"/>
+    <rect x="45" y="21" width="3" height="16" rx="1" fill="#505060"/>
+  </svg>
+</template>
+
+<script src="script.js?v=19"></script>
+</body>
+</html>
